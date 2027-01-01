@@ -8,7 +8,8 @@
     "build:demo": "vite build --mode demo --emptyOutDir --outDir",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "node --test src/lib/logic.test.ts",
-    "test:lua": "node tests/lua/run.cjs"
+    "test:lua": "node tests/lua/run.cjs",
+    "release": "node scripts/release.mjs"
   },
   "devDependencies": {
     "@fontsource-variable/inter": "^6.0.2",

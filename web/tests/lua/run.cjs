@@ -17,7 +17,7 @@ const sent=JSON.parse(await lua.doString('return dumpSent()'));
 for(const fw of ['qbcore','qbcore old','qbox','standalone']){const l=await mk();await l.doString(`FW='${fw}'`);await l.doString(test('natives'));await l.doString(test('framework_test'));sent.push(...JSON.parse(await l.doString('return dumpSent()')));
 const v=await mk();await v.doString(`FW='${fw}'`);await v.doString(test('framework_server_test'))}
 // every message must be accepted by the page, and every field known to it
-const st=fs.readFileSync(root+'web/src/lib/state.svelte.ts','utf8');
+const st=fs.readFileSync(root+'web/src/lib/state.svelte.ts','utf8').replaceAll('\r\n','\n');
 let bad=0;const body=st.slice(st.indexOf('$state(')+7,st.indexOf('\n})\n')+2).replace(/\/\*[\s\S]*?\*\//g,'').replace(/ as Rect/,'').replace(/ as Record<[^>]*>/g,'').replace(/ as \{[^}]*\}\[\]/,'');
 const state=eval('('+body+')');const shape=JSON.parse(JSON.stringify(state));
 for(const m of sent){if(!L.applyMessage(state,m)){bad++;console.log('REJECTED',JSON.stringify(m))}
