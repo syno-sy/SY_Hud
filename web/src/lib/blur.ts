@@ -8,7 +8,7 @@ attribute vec2 position;
 void main() { gl_Position = vec4(position, 0.0, 1.0); }`
 
 // The game sometimes hands over a picture it is still drawing, with the sky not there yet: pure black.
-// Keep the previous picture in those spots. Alpha counts down, so a real fade to black comes through after 10 frames.
+// Keep the previous picture in those spots. Alpha counts down, so a real fade to black comes through after 5 draws.
 const HOLD = `
 precision highp float;
 uniform sampler2D image;
@@ -19,7 +19,7 @@ void main() {
   vec3 color = texture2D(image, uv).rgb;
   vec4 old = texture2D(previous, uv);
   bool missing = max(color.r, max(color.g, color.b)) < 0.006;
-  gl_FragColor = missing ? vec4(old.a > 0.05 ? old.rgb : color, max(old.a - 0.1, 0.0)) : vec4(color, 1.0);
+  gl_FragColor = missing ? vec4(old.a > 0.05 ? old.rgb : color, max(old.a - 0.2, 0.0)) : vec4(color, 1.0);
 }`
 
 // A Gaussian along `direction`; it runs once across and once down, at half the screen size
@@ -105,6 +105,9 @@ function readLook(element: HTMLElement): Look | null {
   }
 }
 
+/** Redraws a second. FiveM runs pages at up to 148 or more, and drawing that often starved other resources' pages. */
+const RATE = 30
+
 /** `strength` gives 0 to 100. `picture` stands in for the game in a normal browser. */
 export function startBlur(canvas: HTMLCanvasElement, strength: () => number, picture?: HTMLCanvasElement) {
   const gl = canvas.getContext('webgl', { alpha: true, antialias: false })
@@ -150,9 +153,8 @@ export function startBlur(canvas: HTMLCanvasElement, strength: () => number, pic
     canvas.height = window.innerHeight
     small = [Math.ceil(canvas.width / 2), Math.ceil(canvas.height / 2)]
     for (const step of [...steps, ...held]) {
-      const [width, height] = steps.includes(step) ? small : [canvas.width, canvas.height]
       gl!.bindTexture(gl!.TEXTURE_2D, step.texture)
-      gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.RGBA, width, height, 0, gl!.RGBA, gl!.UNSIGNED_BYTE, null)
+      gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.RGBA, small[0], small[1], 0, gl!.RGBA, gl!.UNSIGNED_BYTE, null)
       gl!.bindFramebuffer(gl!.FRAMEBUFFER, step.frame)
       gl!.framebufferTexture2D(gl!.FRAMEBUFFER, gl!.COLOR_ATTACHMENT0, gl!.TEXTURE_2D, step.texture, 0)
     }
@@ -173,9 +175,11 @@ export function startBlur(canvas: HTMLCanvasElement, strength: () => number, pic
   let looks = new WeakMap<HTMLElement, { look: Look | null }>()
   let empty = true
   let request = 0
+  let timer = 0
 
   function draw() {
-    request = requestAnimationFrame(draw)
+    // A timer between the frames: asking for every frame keeps the page busy even when nothing is drawn
+    timer = window.setTimeout(() => (request = requestAnimationFrame(draw)), 1000 / RATE)
     const visible: [DOMRect, Look, number][] = []
     for (const element of panels) {
       let known = looks.get(element)
@@ -194,13 +198,13 @@ export function startBlur(canvas: HTMLCanvasElement, strength: () => number, pic
       gl!.disable(gl!.BLEND)
       gl!.useProgram(hold.program)
       gl!.uniform1i(hold.at('previous'), 1)
-      gl!.uniform2f(hold.at('size'), canvas.width, canvas.height)
+      gl!.uniform2f(hold.at('size'), small[0], small[1])
       gl!.activeTexture(gl!.TEXTURE1)
       gl!.bindTexture(gl!.TEXTURE_2D, held[1].texture)
       gl!.activeTexture(gl!.TEXTURE0)
       gl!.bindTexture(gl!.TEXTURE_2D, game)
       gl!.bindFramebuffer(gl!.FRAMEBUFFER, held[0].frame)
-      gl!.viewport(0, 0, canvas.width, canvas.height)
+      gl!.viewport(0, 0, small[0], small[1])
       gl!.drawArrays(gl!.TRIANGLES, 0, 3)
       // Free it again: the next frame draws into this texture
       gl!.activeTexture(gl!.TEXTURE1)
@@ -242,6 +246,7 @@ export function startBlur(canvas: HTMLCanvasElement, strength: () => number, pic
       looks = new WeakMap()
     },
     stop() {
+      clearTimeout(timer)
       cancelAnimationFrame(request)
       window.removeEventListener('resize', resize)
     },
