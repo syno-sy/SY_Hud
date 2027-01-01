@@ -1,0 +1,63 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+:root {
+  /* SY brand colour, same as the docs site */
+  --primary: #fd366e;
+  --on-primary: #1a0610;
+}
+/* No background and no color-scheme here: either one would paint over the game. */
+body {
+  margin: 0;
+  overflow: hidden;
+  font-family: 'Inter Variable', 'Segoe UI', sans-serif;
+  color: #f5f3ec;
+  user-select: none;
+}
+button {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+svg {
+  display: block;
+  flex: none;
+}
+/* Glass panel: styled by glass() in theme.ts, blurred by blur.ts */
+.glass {
+  background: var(--panel);
+  color: var(--ink);
+  text-shadow: var(--shadow);
+  box-shadow: var(--edge);
+}
+/* Speedometer building blocks */
+.at {
+  position: absolute;
+}
+.t {
+  line-height: 1;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.b {
+  font-weight: 900;
+}
+.row {
+  display: flex;
+  align-items: center;
+}
+.mid {
+  text-align: center;
+}
+.cut {
+  filter: drop-shadow(0 1px 2px rgba(8, 18, 24, 0.7));
+}

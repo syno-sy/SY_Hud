@@ -1,0 +1,20 @@
+# Dependencies and build output: npm install, then npm run build, both in web/
+node_modules/
+web/dist/
+
+# Old copy of the HUD and the first design sketches, not used by the resource
+/hud/
+/design/
+
+# Env files
+.env
+.env.*
+
+# Logs
+*.log
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
