@@ -1,4 +1,4 @@
-# SY_Hud
+# SY_Hud (Completely written by Claude)
 
 [![SY_Hud in a sports car](https://sy-docs.vercel.app/previews/hud/hud.webp)](https://sy-docs.vercel.app/docs/hud/demo/)
 
