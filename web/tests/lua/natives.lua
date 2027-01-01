@@ -16,6 +16,13 @@ Entity=function() return {state={}} end
 drawn=0 blip=true
 DoesBlipExist=function() return blip end GetBlipInfoIdCoord=function() return {x=300.0,y=400.0,z=0.0} end GetGroundZFor_3dCoord=function() return false,0.0 end DrawMarker=function() drawn=drawn+1 end
 for _,n in ipairs{'RemoveReplaceTexture','SetMinimapClipType','SetRadarZoom','SetBlipAlpha','SetRadarBigmapEnabled','BeginScaleformMovieMethod','ScaleformMovieMethodAddParamInt','EndScaleformMovieMethod','SetDrawOrigin','SetTextFont','SetTextScale','SetTextColour','SetTextOutline','SetTextCentre','BeginTextCommandDisplayText','EndTextCommandDisplayText','ClearDrawOrigin'} do _G[n]=function() end end
+-- Blips by handle: 21 is a normal blip, 22 a box, 23 a circle, 24 a circle already off the minimap
+blips={[21]={sprite=1,type=4,display=4},[22]={sprite=1,type=11,display=2},[23]={sprite=9,type=7,display=4},[24]={sprite=9,type=7,display=3}}
+do local at local function after(sprite,from) for id=from,40 do if blips[id] and blips[id].sprite==sprite then at=id return id end end return 0 end
+ local first,exists=GetFirstBlipInfoId,DoesBlipExist
+ GetFirstBlipInfoId=function(s) if s==8 then return first(s) end return after(s,21) end GetNextBlipInfoId=function(s) return after(s,at+1) end
+ DoesBlipExist=function(b) if b==9 then return exists(b) end return blips[b]~=nil end end
+GetBlipInfoIdType=function(b) return blips[b].type end GetBlipInfoIdDisplay=function(b) return blips[b].display end SetBlipDisplay=function(b,d) blips[b].display=d end
 AddTextComponentSubstringPlayerName=function(s) label=s end
 SetStreamedTextureDictAsNoLongerNeeded=function() end requested=nil lib.requestStreamedTextureDict=function(d) requested=d Wait(50) end
 masks={} AddReplaceTexture=function(_,t,d,m) assert(requested==d,'mask file not loaded') masks[t]=m end

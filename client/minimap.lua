@@ -20,7 +20,14 @@ local PAGE_WIDTH, PAGE_STATUS, PAGE_GAP, PAGE_CIRCLE = 340, 64, 8, 252
 local TEXTURES = 'sy_hud_masks'
 local MASKED = { 'radarmasksm', 'radarmask1g' }
 
+-- Blips drawn as an area: AddBlipForRadius and AddBlipForArea, and the sprites they can have
+local ZONE_TYPES = { [7] = true, [11] = true }
+local ZONE_SPRITES = { 1, 5, 9, 10 }
+-- Blip displays that include the minimap, and the same one without it (3 is the pause map only)
+local WITHOUT_MINIMAP = { [2] = 3, [4] = 3, [5] = 0, [6] = 3, [8] = 3, [9] = 0, [10] = 3 }
+
 local settings
+local hiddenZones = {} -- blip = its own display
 local busy, again = false, false
 local shown
 local lastScreen
@@ -78,6 +85,38 @@ function Minimap.layout(screen, circular, attach, scale, frame)
         height = height,
         rect = framed(screen, frame, left, bottom - below - height * screen.height, pixelWidth, height * screen.height),
     }
+end
+
+local function restoreZones()
+    for blip, display in pairs(hiddenZones) do
+        if DoesBlipExist(blip) then SetBlipDisplay(blip, display) end
+    end
+
+    hiddenZones = {}
+end
+
+---The game cuts zones to a rectangle, whatever the mask or clip type, so they would stick out of the circle.
+local function hideZones()
+    for i = 1, #ZONE_SPRITES do
+        local sprite = ZONE_SPRITES[i]
+        local blip = GetFirstBlipInfoId(sprite)
+
+        while DoesBlipExist(blip) do
+            local display = GetBlipInfoIdDisplay(blip)
+            local without = ZONE_TYPES[GetBlipInfoIdType(blip)] and WITHOUT_MINIMAP[display]
+
+            if without then
+                hiddenZones[blip] = display
+                SetBlipDisplay(blip, without)
+            end
+
+            blip = GetNextBlipInfoId(sprite)
+        end
+    end
+end
+
+local function updateZones()
+    if settings.shape == 'Circular' then hideZones() else restoreZones() end
 end
 
 local function currentScreen()
@@ -145,6 +184,7 @@ local function setup()
     SetMinimapClipType(circular and 1 or 0)
     SetRadarZoom(circular and 1000 or 0)
     SetBlipAlpha(GetNorthRadarBlip(), 0)
+    updateZones()
 
     Nui.send('map', map.rect)
 end
@@ -183,7 +223,7 @@ function Minimap.show(visible, playerSettings)
     if visible then Minimap.apply(playerSettings) end
 end
 
----Once a second: follow resolution changes and keep the game's own health bars hidden.
+---Once a second: follow resolution changes, hide new zones and keep the game's own health bars hidden.
 ---@param playerSettings table
 function Minimap.tick(playerSettings)
     local screen = currentScreen()
@@ -195,6 +235,8 @@ function Minimap.tick(playerSettings)
     then
         Minimap.apply(playerSettings)
     end
+
+    if playerSettings.shape == 'Circular' then hideZones() end
 
     scaleform = scaleform or RequestScaleformMovie('minimap')
 
@@ -208,6 +250,8 @@ end
 -- Put the game's own minimap back
 AddEventHandler('onResourceStop', function(resource)
     if resource ~= cache.resource then return end
+
+    restoreZones()
 
     for i = 1, #MASKED do
         RemoveReplaceTexture('platform:/textures/graphics', MASKED[i])

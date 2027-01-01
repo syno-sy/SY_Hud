@@ -67,12 +67,15 @@ const DIRECTIONS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
 /** The nearest of the eight directions: 350 -> "N" */
 export const direction = (heading: number) => DIRECTIONS[Math.round((((heading % 360) + 360) % 360) / 45) % 8]
 
-/** Compass marks every 15 degrees, from 80 left of the heading to 80 right. */
+/** The same heading, counted on from the previous one so a turn past north does not run all the way back: 359 then 1 -> 361 */
+export const unwrap = (previous: number, heading: number) => previous + ((((heading - previous) % 360) + 540) % 360) - 180
+
+/** Compass marks every 15 degrees around an unwrapped heading. They reach past the visible 80, to fill the strip while it slides. */
 export function compassMarks(heading: number) {
   const marks = []
-  for (let d = Math.ceil((heading - 80) / 15) * 15; d <= heading + 80; d += 15) {
+  for (let d = Math.ceil((heading - 125) / 15) * 15; d <= heading + 125; d += 15) {
     const deg = ((d % 360) + 360) % 360
-    marks.push({ deg, offset: d - heading, name: deg % 45 === 0 ? direction(deg) : undefined })
+    marks.push({ deg, at: d, name: deg % 45 === 0 ? direction(deg) : undefined })
   }
   return marks
 }

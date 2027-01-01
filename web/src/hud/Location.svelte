@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import Icon, { type IconName } from "../lib/Icon.svelte";
-  import { direction } from "../lib/logic";
+  import { direction, unwrap } from "../lib/logic";
   import { heading, settings } from "../lib/settings.svelte";
   import { hud } from "../lib/state.svelte";
   import { glass } from "../lib/theme";
@@ -36,7 +37,8 @@
   const widget = $derived(
     settings.compass && settings.compassType === "Widget",
   );
-  const facing = $derived(heading(hud.location));
+  let last = untrack(() => heading(hud.location));
+  const facing = $derived((last = unwrap(last, heading(hud.location))));
   const hour = $derived(parseInt(hud.location.time));
   const weather = $derived.by(() => {
     const icon = WEATHER[hud.location.weather];
@@ -50,7 +52,7 @@
   {#if widget}
     <div class="dial" role="img" aria-label="Heading {direction(facing)}">
       <svg width="38" height="38" viewBox="-19 -19 38 38">
-        <g transform="rotate({-facing})">
+        <g class="turn" style="transform:rotate({-facing}deg)">
           {#each { length: 24 }, i}<rect
               x="-.75"
               y="-18"
@@ -87,6 +89,9 @@
   .dial {
     position: relative;
     flex: none;
+  }
+  .turn {
+    transition: transform 0.15s linear;
   }
   .dial b {
     position: absolute;

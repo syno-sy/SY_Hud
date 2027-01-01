@@ -134,7 +134,8 @@ end
 
 function Player.sendHeadings()
     Nui.send('location', {
-        camera = math.floor(-GetGameplayCamRot(2).z % 360),
+        -- Tenths, so the compass does not step while turning slowly
+        camera = math.floor(-GetGameplayCamRot(2).z % 360 * 10) / 10,
         character = math.floor(-GetEntityHeading(cache.ped) % 360),
     })
 end
@@ -193,6 +194,10 @@ function Player.sendKeys()
     end
 
     SendNUIMessage({ action = 'keys', data = keys })
+
+    local cycle = GetResourceState('pma-voice') == 'started' and GetControlInstructionalButton(0, joaat('cycleproximity') | 0x80000000, true)
+
+    Nui.send('voice', { key = keyLabel(cycle) or '' })
 end
 
 return Player

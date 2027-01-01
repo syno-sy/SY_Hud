@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { applyMessage, compassMarks, direction, mapLayout, padSpeed, restore } from './logic.ts'
+import { applyMessage, compassMarks, direction, mapLayout, padSpeed, restore, unwrap } from './logic.ts'
 
 test('map block follows the rectangle Lua sends', () => {
   assert.deepEqual(mapLayout({ left: 72, top: 1000, width: 680, height: 440 }, false, 0, 2), { x: 36, y: 500, w: 340, h: 220, k: 1 })
@@ -33,7 +33,9 @@ test('leading zeros disappear at three digits', () => {
 
 test('compass wraps around north', () => {
   const marks = compassMarks(350)
-  assert.equal(marks.find((m) => m.name === 'N')?.offset, 10)
-  assert.ok(marks.every((m) => m.deg >= 0 && m.deg < 360 && Math.abs(m.offset) <= 80))
+  assert.equal(marks.find((m) => m.name === 'N')?.at, 360)
+  assert.ok(marks.every((m) => m.deg >= 0 && m.deg < 360))
+  assert.ok(marks[0].at <= 350 - 80 && marks.at(-1)!.at >= 350 + 80)
+  assert.deepEqual([unwrap(359, 1), unwrap(361, 359), unwrap(1, 359), unwrap(725, 10), unwrap(40, 40)], [361, 359, -1, 730, 40])
   assert.deepEqual([0, 22, 23, 337, 338, 360, -10].map(direction), ['N', 'N', 'NE', 'NW', 'N', 'N', 'N'])
 })

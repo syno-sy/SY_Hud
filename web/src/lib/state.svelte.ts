@@ -22,8 +22,8 @@ export const hud = $state({
   money: { cash: 4250, bank: 128400, marked: 1800, society: 52000, coin: 25 } as Record<'cash' | 'bank' | 'marked' | 'society' | 'coin', number | false>,
   /** Headings are clockwise: 0 north, 90 east. GTA counts the other way, so Lua sends 360 - heading. */
   location: { street: 'Vinewood Boulevard', area: 'Vinewood', postal: '4312', weather: 'Cloudy', time: '12:31:00', camera: 45, character: 45 },
-  /** range is 1 to 3 */
-  voice: { talking: false, range: 2, radio: false },
+  /** range is 1 to 3; key changes it, and is empty when there is none */
+  voice: { talking: false, range: 2, radio: false, key: 'F11' },
   vehicle: {
     /** car, sport, emergency, motorcycle, bicycle, boat, helicopter or plane */
     kind: 'car',

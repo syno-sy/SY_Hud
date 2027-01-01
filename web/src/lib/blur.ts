@@ -7,6 +7,21 @@ const VERTEX = `
 attribute vec2 position;
 void main() { gl_Position = vec4(position, 0.0, 1.0); }`
 
+// The game sometimes hands over a picture it is still drawing, with the sky not there yet: pure black.
+// Keep the previous picture in those spots. Alpha counts down, so a real fade to black comes through after 10 frames.
+const HOLD = `
+precision highp float;
+uniform sampler2D image;
+uniform sampler2D previous;
+uniform vec2 size;
+void main() {
+  vec2 uv = gl_FragCoord.xy / size;
+  vec3 color = texture2D(image, uv).rgb;
+  vec4 old = texture2D(previous, uv);
+  bool missing = max(color.r, max(color.g, color.b)) < 0.006;
+  gl_FragColor = missing ? vec4(old.a > 0.05 ? old.rgb : color, max(old.a - 0.1, 0.0)) : vec4(color, 1.0);
+}`
+
 // A Gaussian along `direction`; it runs once across and once down, at half the screen size
 const BLUR = `
 precision highp float;
@@ -97,6 +112,7 @@ export function startBlur(canvas: HTMLCanvasElement, strength: () => number, pic
     console.error('WebGL is unavailable, so panels have no blur')
     return { restyle() {}, stop() {} }
   }
+  const hold = build(gl, HOLD)
   const blur = build(gl, BLUR)
   const panel = build(gl, PANEL)
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
@@ -124,15 +140,19 @@ export function startBlur(canvas: HTMLCanvasElement, strength: () => number, pic
     for (const wrap of [gl.CLAMP_TO_EDGE, gl.MIRRORED_REPEAT, gl.REPEAT, gl.CLAMP_TO_EDGE]) gl.texParameterf(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap)
   }
 
-  const steps = [0, 1].map(() => ({ texture: texture(), frame: gl.createFramebuffer() }))
+  const target = () => ({ texture: texture(), frame: gl.createFramebuffer() })
+  const steps = [target(), target()]
+  // The newest complete picture first, the one before it second
+  const held = [target(), target()]
   let small = [0, 0]
   function resize() {
     canvas.width = window.innerWidth
     canvas.height = window.innerHeight
     small = [Math.ceil(canvas.width / 2), Math.ceil(canvas.height / 2)]
-    for (const step of steps) {
+    for (const step of [...steps, ...held]) {
+      const [width, height] = steps.includes(step) ? small : [canvas.width, canvas.height]
       gl!.bindTexture(gl!.TEXTURE_2D, step.texture)
-      gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.RGBA, small[0], small[1], 0, gl!.RGBA, gl!.UNSIGNED_BYTE, null)
+      gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.RGBA, width, height, 0, gl!.RGBA, gl!.UNSIGNED_BYTE, null)
       gl!.bindFramebuffer(gl!.FRAMEBUFFER, step.frame)
       gl!.framebufferTexture2D(gl!.FRAMEBUFFER, gl!.COLOR_ATTACHMENT0, gl!.TEXTURE_2D, step.texture, 0)
     }
@@ -169,10 +189,27 @@ export function startBlur(canvas: HTMLCanvasElement, strength: () => number, pic
 
     // How far apart the samples are, in pixels of the half-size picture. The same look on every resolution.
     const spread = (strength() / 50) * (canvas.height / 1080)
+    if (!empty) {
+      held.reverse()
+      gl!.disable(gl!.BLEND)
+      gl!.useProgram(hold.program)
+      gl!.uniform1i(hold.at('previous'), 1)
+      gl!.uniform2f(hold.at('size'), canvas.width, canvas.height)
+      gl!.activeTexture(gl!.TEXTURE1)
+      gl!.bindTexture(gl!.TEXTURE_2D, held[1].texture)
+      gl!.activeTexture(gl!.TEXTURE0)
+      gl!.bindTexture(gl!.TEXTURE_2D, game)
+      gl!.bindFramebuffer(gl!.FRAMEBUFFER, held[0].frame)
+      gl!.viewport(0, 0, canvas.width, canvas.height)
+      gl!.drawArrays(gl!.TRIANGLES, 0, 3)
+      // Free it again: the next frame draws into this texture
+      gl!.activeTexture(gl!.TEXTURE1)
+      gl!.bindTexture(gl!.TEXTURE_2D, null)
+      gl!.activeTexture(gl!.TEXTURE0)
+    }
     if (!empty && spread > 0) {
       gl!.useProgram(blur.program)
-      gl!.disable(gl!.BLEND)
-      pass(game, steps[0].frame, spread / small[0], 0)
+      pass(held[0].texture, steps[0].frame, spread / small[0], 0)
       pass(steps[0].texture, steps[1].frame, 0, spread / small[1])
     }
     gl!.bindFramebuffer(gl!.FRAMEBUFFER, null)
@@ -183,7 +220,7 @@ export function startBlur(canvas: HTMLCanvasElement, strength: () => number, pic
     gl!.useProgram(panel.program)
     gl!.enable(gl!.BLEND)
     gl!.blendFunc(gl!.ONE, gl!.ONE_MINUS_SRC_ALPHA)
-    gl!.bindTexture(gl!.TEXTURE_2D, spread > 0 ? steps[1].texture : game)
+    gl!.bindTexture(gl!.TEXTURE_2D, spread > 0 ? steps[1].texture : held[0].texture)
     gl!.uniform2f(panel.at('size'), canvas.width, canvas.height)
     for (const [rect, look, scale] of visible) {
       const bottom = canvas.height - rect.bottom

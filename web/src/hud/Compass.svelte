@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { compassMarks } from '../lib/logic'
+  import { untrack } from 'svelte'
+  import { compassMarks, unwrap } from '../lib/logic'
   import { heading, settings } from '../lib/settings.svelte'
   import { hud } from '../lib/state.svelte'
   import { glass } from '../lib/theme'
@@ -9,8 +10,10 @@
   const SLANT = 22
   const R = 20
   const theme = $derived(glass(settings.infoTheme, settings.infoFill, settings.infoBlur))
-  const marks = $derived(compassMarks(heading(hud.location)))
-  const x = (offset: number) => W / 2 + offset * 3.8
+  const STEP = 3.8 // px per degree
+  let last = untrack(() => heading(hud.location))
+  const facing = $derived((last = unwrap(last, heading(hud.location))))
+  const marks = $derived(compassMarks(facing))
 
   // Same outline as the blur: a box with round lower corners whose sides lean in towards the bottom
   const lean = (px: number, y: number) => {
@@ -22,12 +25,14 @@
 </script>
 
 <div class="glass compass" style="{theme.css};--slant:{SLANT}">
-  <svg width={W} height={H} text-anchor="middle">
+  <svg width={W} height={H}>
     <path d={outline} fill="var(--panel)" stroke={settings.infoFill || settings.infoBlur ? 'rgba(255,255,255,.12)' : 'none'} />
-    <g class="marks">
-      {#each marks as mark (mark.deg)}
-        <rect x={x(mark.offset) - 1} width="2" height="6" fill={mark.name ? 'var(--ink)' : 'var(--soft)'} />
-        <text class={{ name: mark.name }} x={x(mark.offset)} y="22">{mark.name ?? mark.deg}</text>
+  </svg>
+  <svg class="marks" width={W} height={H} text-anchor="middle">
+    <g class="strip" style="transform:translateX({W / 2 - facing * STEP}px)">
+      {#each marks as mark (mark.at)}
+        <rect x={mark.at * STEP - 1} width="2" height="6" fill={mark.name ? 'var(--ink)' : 'var(--soft)'} />
+        <text class={{ name: mark.name }} x={mark.at * STEP} y="22">{mark.name ?? mark.deg}</text>
       {/each}
     </g>
     <rect x={W / 2 - 1.5} width="3" height="7" fill="#FF4B45" />
@@ -37,6 +42,7 @@
 
 <style>
   .compass {
+    position: relative;
     width: 600px;
     height: 38px;
     border-radius: 0 0 20px 20px;
@@ -45,8 +51,13 @@
     box-shadow: none;
   }
   .marks {
+    position: absolute;
+    inset: 0;
     mask-image: linear-gradient(90deg, transparent 20px, #000 120px, #000 480px, transparent 580px);
     mask-size: 600px 38px;
+  }
+  .strip {
+    transition: transform 0.15s linear;
   }
   text {
     fill: var(--soft);
