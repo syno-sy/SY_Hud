@@ -5,7 +5,7 @@ use_experimental_fxv2_oal 'yes'
 
 name 'SY_Hud'
 description 'HUD for ESX, QBCore, Qbox and standalone servers'
-version '1.1.1'
+version '1.1.2'
 
 shared_script '@ox_lib/init.lua'
 
